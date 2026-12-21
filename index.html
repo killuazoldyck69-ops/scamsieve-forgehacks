@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScamSieve — four agents read the message before you act</title>
+<style>
+  :root{--bg:#0d1117;--card:#161b22;--line:#2a313c;--text:#e6edf3;--muted:#9aa7b4;
+        --accent:#58a6ff;--good:#30a46c}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:16px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+  header{max-width:980px;margin:0 auto;padding:44px 20px 8px}
+  h1{font-size:42px;margin:0 0 6px;letter-spacing:-.5px}
+  h1 .sieve{color:var(--accent)}
+  .tag{color:var(--muted);font-size:18px;max-width:720px}
+  main{max-width:980px;margin:0 auto;padding:20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;
+        padding:20px;margin-bottom:18px}
+  label{display:block;font-weight:600;margin:0 0 6px}
+  textarea,input{width:100%;background:#0b0f14;color:var(--text);
+    border:1px solid var(--line);border-radius:10px;padding:12px;font:inherit}
+  textarea{min-height:120px;resize:vertical}
+  .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:14px}
+  button{background:var(--accent);color:#06121f;border:0;border-radius:10px;
+    padding:12px 20px;font:inherit;font-weight:700;cursor:pointer}
+  button.ghost{background:transparent;color:var(--accent);
+    border:1px solid var(--line);font-weight:600;padding:8px 14px}
+  button:hover{filter:brightness(1.12)}
+  .samples{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .samples span{color:var(--muted);align-self:center;font-size:14px}
+  #result{display:none}
+  .verdict{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+  .gauge{width:128px;height:128px;border-radius:50%;flex:none;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    background:#0b0f14;border:6px solid var(--good)}
+  .gauge b{font-size:38px;line-height:1}
+  .gauge small{color:var(--muted)}
+  .verdict h2{margin:0 0 4px;font-size:28px}
+  .verdict p{margin:0;color:var(--muted);max-width:640px}
+  .agents{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));
+    gap:14px;margin-top:6px}
+  .agent{background:#0b0f14;border:1px solid var(--line);border-radius:12px;padding:16px}
+  .agent h3{margin:0 0 2px;font-size:17px}
+  .agent .role{color:var(--muted);font-size:13px;min-height:36px}
+  .bar{height:9px;background:#222a35;border-radius:6px;overflow:hidden;margin:10px 0 4px}
+  .bar i{display:block;height:100%;width:0;border-radius:6px;transition:width .7s ease}
+  .agent .pts{font-size:13px;color:var(--muted)}
+  h2.sec{font-size:20px;margin:4px 0 10px}
+  ul.evidence{list-style:none;margin:0;padding:0}
+  ul.evidence li{border-left:3px solid var(--accent);padding:8px 0 8px 14px;margin-bottom:10px}
+  ul.evidence b{display:block}
+  ul.evidence span{color:var(--muted)}
+  .tagchip{display:inline-block;font-size:12px;border:1px solid var(--line);
+    border-radius:999px;padding:1px 9px;color:var(--muted);margin-left:8px}
+  ol.steps{margin:0;padding-left:22px;color:var(--muted)}
+  ol.steps li{margin-bottom:6px}
+  .reply{background:#0b0f14;border:1px dashed var(--line);border-radius:10px;
+    padding:14px;color:var(--muted)}
+  footer{max-width:980px;margin:0 auto;padding:0 20px 44px;color:var(--muted);font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Scam<span class="sieve">Sieve</span></h1>
+  <p class="tag">A suspicious message lands. Before you tap anything, four specialist
+  agents read it together — pressure language, links, sender identity, and what it
+  asks you to do — and hand you one clear verdict. Everything runs on your device;
+  the message is never uploaded anywhere.</p>
+</header>
+<main>
+  <section class="card">
+    <label for="sender">Sender (optional — name, number or email)</label>
+    <input id="sender" placeholder="e.g. bKash-Support &lt;helpdesk8841@gmail.com&gt;">
+    <div style="height:14px"></div>
+    <label for="msg">Paste the suspicious message</label>
+    <textarea id="msg" placeholder="Paste the SMS, email or chat message here…"></textarea>
+    <div class="row">
+      <button id="run">Run the four agents</button>
+    </div>
+    <div class="samples"><span>Try a sample:</span><span id="sampleBtns"></span></div>
+  </section>
+
+  <section class="card" id="result">
+    <div class="verdict">
+      <div class="gauge" id="gauge"><b id="score">0</b><small>risk / 100</small></div>
+      <div>
+        <h2 id="verdict"></h2>
+        <p id="action"></p>
+      </div>
+    </div>
+    <div style="height:18px"></div>
+    <div class="agents" id="agents"></div>
+  </section>
+
+  <section class="card" id="evidenceCard" style="display:none">
+    <h2 class="sec">Why — the evidence, strongest first</h2>
+    <ul class="evidence" id="evidence"></ul>
+    <h2 class="sec">What to do next</h2>
+    <ol class="steps" id="steps"></ol>
+    <div style="height:14px"></div>
+    <h2 class="sec">If you must reply, reply like this</h2>
+    <div class="reply" id="safeReply"></div>
+    <div class="row"><button class="ghost" id="copyReply">Copy safe reply</button></div>
+  </section>
+</main>
+<footer>
+  ScamSieve reads patterns locally in your browser — no account, no upload, works
+  offline. It cannot guarantee a message is safe; when money is involved, always
+  verify through the official app or a number you already trust.
+</footer>
+<script src="sieve.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var btnWrap = $("sampleBtns");
+  ScamSieve.SAMPLES.forEach(function (s) {
+    var b = document.createElement("button");
+    b.className = "ghost"; b.textContent = s.name;
+    b.onclick = function () { $("sender").value = s.sender; $("msg").value = s.text; run(); };
+    btnWrap.appendChild(b); btnWrap.appendChild(document.createTextNode(" "));
+  });
+
+  function barColor(score) {
+    return score >= 65 ? "#e5484d" : score >= 40 ? "#f76b15" :
+           score >= 18 ? "#ffb224" : "#30a46c";
+  }
+
+  function run() {
+    var r = ScamSieve.analyse($("msg").value, $("sender").value);
+    $("result").style.display = "block";
+    $("evidenceCard").style.display = "block";
+    $("score").textContent = r.score;
+    $("gauge").style.borderColor = r.color;
+    $("verdict").textContent = r.verdict;
+    $("verdict").style.color = r.color;
+    $("action").textContent = r.action;
+
+    $("agents").innerHTML = "";
+    r.agents.forEach(function (a) {
+      var d = document.createElement("div"); d.className = "agent";
+      d.innerHTML = "<h3></h3><div class='role'></div>" +
+        "<div class='bar'><i></i></div><div class='pts'></div>";
+      d.querySelector("h3").textContent = "Agent · " + a.agent;
+      d.querySelector(".role").textContent = a.role;
+      var bar = d.querySelector(".bar i");
+      bar.style.background = barColor(a.score);
+      d.querySelector(".pts").textContent =
+        a.score + " / 100 · " + a.findings.filter(function (f) { return f.points > 0; }).length + " red flag(s)";
+      $("agents").appendChild(d);
+      requestAnimationFrame(function () { bar.style.width = a.score + "%"; });
+    });
+
+    $("evidence").innerHTML = "";
+    if (!r.evidence.length) {
+      $("evidence").innerHTML = "<li><b>No red flags found</b><span>None of the four agents spotted a known scam pattern.</span></li>";
+    }
+    r.evidence.forEach(function (e) {
+      var li = document.createElement("li");
+      var b = document.createElement("b"); b.textContent = e.label;
+      var chip = document.createElement("span"); chip.className = "tagchip";
+      chip.textContent = e.agent; b.appendChild(chip);
+      var span = document.createElement("span"); span.textContent = e.detail;
+      li.appendChild(b); li.appendChild(span);
+      $("evidence").appendChild(li);
+    });
+
+    $("steps").innerHTML = "";
+    r.steps.forEach(function (s) {
+      var li = document.createElement("li"); li.textContent = s;
+      $("steps").appendChild(li);
+    });
+    $("safeReply").textContent = r.safeReply;
+    $("result").scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  $("run").onclick = run;
+  $("copyReply").onclick = function () {
+    navigator.clipboard && navigator.clipboard.writeText($("safeReply").textContent);
+    $("copyReply").textContent = "Copied ✓";
+    setTimeout(function () { $("copyReply").textContent = "Copy safe reply"; }, 1600);
+  };
+})();
+</script>
+</body>
+</html>
